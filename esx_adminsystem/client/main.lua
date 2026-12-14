@@ -1,13 +1,12 @@
 ESX = exports['es_extended']:getSharedObject()
 CreateThread(function()
-    -- PlayerData management
+
     local PlayerData = ESX.GetPlayerData()
     RegisterNetEvent('esx:playerLoaded')
     AddEventHandler('esx:playerLoaded', function(xPlayer)
         PlayerData = xPlayer
     end)
 end)
-
 
 RegisterNetEvent("OnDutyHandler")
 AddEventHandler("OnDutyHandler", function()
@@ -73,7 +72,7 @@ end)
 
 RegisterNetEvent('addDonationCar')
 AddEventHandler('addDonationCar', function(newOwner, plate)
-    ESX.TriggerServerCallback("h-vshop:setOwned", function(isdone) 
+    ESX.TriggerServerCallback("h-vshop:setOwned", function(isdone)
         local ped = PlayerPedId()
         local vehicle  = GetVehiclePedIsIn(ped, false)
         local vehtype = "car"
@@ -99,49 +98,16 @@ AddEventHandler('addDonationCar', function(newOwner, plate)
     end, vehicleProps, true, newOwner)
 end)
 
-
---[[AddEventHandler("onMultiplePress", function(keys)
-	if keys["lshift"] and keys["e"] then
-        ESX.TriggerServerCallback('esx_aduty:checkAdmin', function(isAdmin)
-            if isAdmin then
-                if ESX.GetPlayerData()['aduty'] then
-                    local WaypointHandle = GetFirstBlipInfoId(8)
-                    if DoesBlipExist(WaypointHandle) then
-                        local waypointCoords = GetBlipInfoIdCoord(WaypointHandle)
-                        for height = 1, 1000 do
-                            SetPedCoordsKeepVehicle(PlayerPedId(), waypointCoords["x"], waypointCoords["y"], height + 0.0)
-                            local foundGround, zPos = GetGroundZFor_3dCoord(waypointCoords["x"], waypointCoords["y"], height + 0.0, false)
-                            if foundGround then
-                                SetPedCoordsKeepVehicle(PlayerPedId(), waypointCoords["x"], waypointCoords["y"], height + 0.0)
-                                break
-                            end
-                            Citizen.Wait(5)
-                        end
-                        --ESX.ShowNotification("Shoma Teleport Shodid.")
-                     else
-                        --ESX.ShowNotification("Markeri baraye teleport shodan vojoud nadarad!")
-                     end
-
-                else
-                    TriggerEvent('chat:addMessage', {color = { 255, 0, 0},multiline = true,args = {"[SYSTEM]", "^0Shoma nemitavanid dar halat ^1OffDuty ^0be marker roye map teleport konid!"}})
-                end
-            end
-        end)
-	end
-end)--]]
-
-
 AddEventHandler("onMultiplePress", function(keys)
     if keys["lshift"] and keys["e"] then
         local playerData = ESX.GetPlayerData()
-        local group = playerData.group or "user"  -- default to "user"
+        local group = playerData.group or "user"
 
-        if group ~= "user" then  -- Only admins / staff
+        if group ~= "user" then
             local WaypointHandle = GetFirstBlipInfoId(8)
             if DoesBlipExist(WaypointHandle) then
                 local waypointCoords = GetBlipInfoIdCoord(WaypointHandle)
 
-                -- Find ground height
                 for height = 1, 1000 do
                     SetPedCoordsKeepVehicle(PlayerPedId(), waypointCoords.x, waypointCoords.y, height + 0.0)
                     local foundGround, zPos = GetGroundZFor_3dCoord(waypointCoords.x, waypointCoords.y, height + 0.0, false)
@@ -152,14 +118,11 @@ AddEventHandler("onMultiplePress", function(keys)
                     Citizen.Wait(5)
                 end
 
-                -- Optional notification
-                -- ESX.ShowNotification("Teleported to waypoint!")
             else
-                -- Optional notification
-                -- ESX.ShowNotification("No waypoint set!")
+
             end
         else
-            -- Users cannot teleport
+
             TriggerEvent('chat:addMessage', {
                 color = {255, 0, 0},
                 multiline = true,
@@ -168,9 +131,6 @@ AddEventHandler("onMultiplePress", function(keys)
         end
     end
 end)
-
-
-
 
 Citizen.CreateThread(function()
 	while ESX.GetPlayerData().job == nil do
@@ -188,8 +148,6 @@ AddEventHandler('drp-fines:Anim', function()
     end
     TaskPlayAnim(PlayerPedId(), "mp_common", "givetake1_a", 8.0, -8, -1, 12, 1, 0, 0, 0)
 end)
-
-
 
 RegisterNetEvent("admin:setGodmode")
 AddEventHandler("admin:setGodmode", function(state)
@@ -209,7 +167,6 @@ AddEventHandler("admin:setGodmode", function(state)
     end
 end)
 
-
 local AdminsOnDuty = {}
 local adminGodmode = false
 
@@ -218,8 +175,6 @@ AddEventHandler("admin:updateAdmins", function(admins)
     AdminsOnDuty = admins
 end)
 
--- Display labels for the admin overhead tags. The internal ESX group stays
--- unchanged; this table only controls what players see above staff.
 local RankLabels = {
     verify1         = "VERIFY 1",
     verify2         = "VERIFY 2",
@@ -244,7 +199,6 @@ local RankLabels = {
     generalmanager  = "GENERAL MANAGER",
     founder         = "FOUNDER",
 
-    -- Legacy ESX group aliases, for existing player records.
     seniorhelper    = "SUPPORTER",
     headhelper      = "MODERATOR",
     senioradmin     = "HEAD ADMIN",
@@ -282,7 +236,6 @@ local RankColors = {
     generalmanager  = { 212, 175, 55 },
     founder         = { 255, 215, 0 },
 
-    -- Legacy ESX group colors.
     seniorhelper    = { 26, 188, 156 },
     headhelper      = { 155, 89, 182 },
     senioradmin     = { 41, 128, 185 },
@@ -307,7 +260,7 @@ local function MeasureText(text, scale)
 end
 
 local function DrawTextSegment(text, x, y, scale, r, g, b, a)
-    -- soft drop shadow for readability
+
     SetTextFont(4)
     SetTextScale(0.0, scale)
     SetTextColour(0, 0, 0, math.floor(a * 0.65))
@@ -326,7 +279,6 @@ local function DrawTextSegment(text, x, y, scale, r, g, b, a)
     EndTextCommandDisplayText(x, y)
 end
 
--- Clean one-line admin tag: "RANK | Firstname Lastname" (text only, no emoji)
 local function DrawAdminTag(x, y, z, rankLabel, playerName, color, alpha)
     local onScreen, _x, _y = World3dToScreen2d(x, y, z)
     if not onScreen then return end
@@ -353,7 +305,7 @@ local function DrawAdminTag(x, y, z, rankLabel, playerName, color, alpha)
 
     DrawTextSegment(rankPart, leftX, _y, textScale, color[1], color[2], color[3], alpha)
     if rankPart == "" then
-        -- Ranks 14–19 have no displayed title, so color the name itself.
+
         DrawTextSegment(namePart, leftX + rankW, _y, textScale, color[1], color[2], color[3], alpha)
     else
         DrawTextSegment(namePart, leftX + rankW, _y, textScale, 255, 255, 255, alpha)
@@ -384,7 +336,6 @@ Citizen.CreateThread(function()
                         local rankLabel = RankLabels[rank]
                         if rankLabel == nil then rankLabel = admin.rank end
 
-                        -- smooth quadratic fade over distance
                         local fade = 1.0 - (dist / MAX_DISTANCE)
                         fade = fade * fade
                         local alpha = math.floor(fade * 255 + 0.5)
@@ -440,9 +391,3 @@ AddEventHandler('changeped:client:setPed', function(pedName, targetId)
     SetPlayerModel(PlayerId(), model)
     SetModelAsNoLongerNeeded(model)
 end)
-
--- RegisterNetEvent('admin:giveWeapon')
--- AddEventHandler('admin:giveWeapon', function(weaponName, ammo)
---     local ped = PlayerPedId()
---     GiveWeaponToPed(ped, GetHashKey(weaponName), ammo, false, true)
--- end)

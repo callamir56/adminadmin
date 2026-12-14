@@ -1,4 +1,4 @@
--- Compatibility for old ESX versions
+
 admintag = {}
 playersInfo = {}
 playerDistances = {}
@@ -54,17 +54,17 @@ function ShowPlayerNames()
             Wait(5000)
         end
     end)
-	
+
     CreateThread(function()
         Wait(200)
-    
-        local playerDistances = {} -- Initialize the playerDistances table
-    
+
+        local playerDistances = {}
+
         while ESX.GetPlayerData()['aduty'] do
             for id = 0, 255 do
                 if NetworkIsPlayerActive(id) then
                     if GetPlayerPed(id) ~= PlayerPedId() then
-                        -- Check if playerDistances[id] is not nil before accessing it
+
                         if playerDistances[id] ~= nil and playerDistances[id] < 50 then
                             x2, y2, z2 = table.unpack(GetEntityCoords(GetPlayerPed(id), true))
                             if NetworkIsPlayerTalking(id) then
@@ -79,7 +79,6 @@ function ShowPlayerNames()
             Wait(0)
         end
     end)
-    
 
     CreateThread( function()
         while true do
@@ -107,7 +106,6 @@ function ShowPlayerNames()
     end)
 end
 
-
 RegisterNetEvent('showun:sett')
 AddEventHandler('showun:sett', function(state)
     showIds = state
@@ -131,7 +129,6 @@ CreateThread(function()
                 local coords = GetEntityCoords(ped)
                 local dist = #(myCoords - coords)
 
-                -- ✅ HARD LIMIT: 5 METERS ONLY
                 if dist <= 5.0 then
                     local serverId = GetPlayerServerId(player)
                     DrawText3D(

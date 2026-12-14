@@ -1,18 +1,15 @@
 ESX = exports['es_extended']:getSharedObject()
 local currentResourceName = GetCurrentResourceName()
-local pending = {} -- token -> { src, target, created }
--- Admins on duty (global so server/functions.lua can sync it to new players)
+local pending = {}
+
 AdminsOnDuty = AdminsOnDuty or {}
 
--- Exported so vn-adminmenu can read the duty state set by /aa here.
 exports('IsAdminOnDuty', function(src)
     src = tonumber(src)
     if not src or src <= 0 then return false end
     return AdminsOnDuty[src] ~= nil
 end)
 
--- Shared admin action log table (same table prp-adminmenu uses), so logs from
--- BOTH resources land in one place. Created/migrated automatically.
 CreateThread(function()
     Wait(1000)
     MySQL.query([[
@@ -62,23 +59,14 @@ local function resolvePlayerGroup(xPlayer)
     return nil
 end
 
-local getGroupRank -- forward declaration (defined after the hierarchy table)
+local getGroupRank
 
--- Any recognized rank above "user" is staff.
 local function isAllowedPlayer(xPlayer)
     local grp = resolvePlayerGroup(xPlayer)
     if not grp then return false end
     local r = getGroupRank and getGroupRank(grp)
     return r ~= nil and r > 1
 end
-
--- ============================================================
--- GROUP HIERARCHY + PERMISSION LAYER
--- ------------------------------------------------------------
--- Commands in this resource are enforced with a server-side group
--- check (not FiveM ACE principals), so a rank assigned through
--- /addadmin takes effect immediately without touching server.cfg.
--- ============================================================
 
 local GROUP_HIERARCHY = {}
 local TOP_GROUP_RANK = 1
@@ -100,10 +88,8 @@ getGroupRank = function(group)
     if not group then return nil end
     local g = string.lower(tostring(group))
 
-    -- Legacy rank names are mapped onto the current hierarchy so accounts
-    -- that still carry an old rank keep working.
     local LEGACY = {
-        -- Legacy ESX groups map into the new canonical 22-rank system.
+
         seniorhelper  = "supporter",
         headhelper    = "moderator",
         senioradmin   = "headadmin",
@@ -119,7 +105,6 @@ getGroupRank = function(group)
     return GROUP_HIERARCHY[LEGACY[g] or g]
 end
 
--- Highest rank (founder) — the only rank allowed to use /addadmin.
 local function isTopRankPlayer(xPlayer)
     if not xPlayer then return false end
     local r = getGroupRank(resolvePlayerGroup(xPlayer))
@@ -133,8 +118,6 @@ local function normalizeAllowedGroups(allowedGroups)
     return allowedGroups
 end
 
--- Lowest rank required by a command (linear inheritance: holding a higher
--- rank gives you every lower rank's commands).
 local function getMinAllowedRank(allowedGroups)
     local minRank = nil
     for _, g in ipairs(normalizeAllowedGroups(allowedGroups)) do
@@ -151,8 +134,6 @@ local function hasGroupAccess(xPlayer, allowedGroups)
     local grp = resolvePlayerGroup(xPlayer)
     if not grp then return false end
 
-    -- Unknown groups are treated as the lowest rank ("user") unless the
-    -- command explicitly lists that group name.
     local playerRank = getGroupRank(grp) or GROUP_HIERARCHY["user"]
     local minRank = getMinAllowedRank(allowedGroups)
 
@@ -160,15 +141,12 @@ local function hasGroupAccess(xPlayer, allowedGroups)
         return playerRank >= minRank
     end
 
-    -- Fallback: the allowed list contains only unknown group names,
-    -- so require an exact match.
     for _, g in ipairs(normalizeAllowedGroups(allowedGroups)) do
         if normalizeGroup(g) == grp then return true end
     end
     return false
 end
 
--- Map of every identifier prefix -> full identifier for a player.
 local function getPlayerIdentifiersMap(src)
     local ids = {}
     if not src or tonumber(src) == 0 then return ids end
@@ -181,11 +159,6 @@ local function getPlayerIdentifiersMap(src)
     return ids
 end
 
--- Best-effort ACE principal sync so OTHER ACE-based resources also pick up
--- the new rank. Requires (in server.cfg):
---   add_ace resource.esx_adminsystem command.add_principal allow
---   add_ace resource.esx_adminsystem command.remove_principal allow
--- Our own commands do NOT depend on this (they use hasGroupAccess).
 local function syncPrincipal(src, oldGroup, newGroup)
     if not src or tonumber(src) <= 0 then return end
     local ids = getPlayerIdentifiersMap(src)
@@ -207,7 +180,7 @@ end
 
 local function isPlayerOnDuty(xPlayer)
     if not xPlayer then return false end
-    -- 1) shared ESX 'aduty' meta (set by /aa here or /duty in vn-adminmenu)
+
     local dutyState
     if xPlayer.get then
         dutyState = xPlayer.get("aduty")
@@ -216,7 +189,7 @@ local function isPlayerOnDuty(xPlayer)
     end
     if dutyState == true or dutyState == 1 then return true end
     if xPlayer.aduty == true or xPlayer.aduty == 1 then return true end
-    -- 2) vn-adminmenu's unified duty state (its /duty command)
+
     local src = xPlayer.source
     if src then
         local ok, onDuty = pcall(function()
@@ -254,11 +227,7 @@ end
 
 local function getDiscordIdentifiers(src)
     local ids = GetPlayerIdentifiers(src) or {}
-    -- FIX: FiveM identifiers look like "license:steam:110000112345678",
-    -- "license:discord:1234567890", "license:hwid:<md5>",
-    -- "license:license:<fiveM id>" and "ip:1.2.3.4". The old checks
-    -- ("steam:" / "discord:" prefixes) never matched, so Steam/Discord
-    -- IDs were always logged as "N/A".
+
     local steam, license, discord, hwid, ip = "N/A", "N/A", "N/A", "N/A", "N/A"
 
     for _, id in ipairs(ids) do
@@ -353,7 +322,6 @@ local function describeArg(v)
     return tostring(v)
 end
 
--- Deterministic per-command color so each command has its own accent.
 local function stringColor(s)
     local h = 0
     for i = 1, #s do
@@ -369,7 +337,6 @@ local function sendAdminCommandLog(commandName, xPlayer, args, source)
     local src = tonumber(source or (xPlayer and xPlayer.source) or 0) or 0
     local isConsole = (src == 0)
 
-    -- Only log staff actions; player-level commands (e.g. /clear) must not spam.
     if not isConsole and not (xPlayer and isAllowedPlayer(xPlayer)) then
         return
     end
@@ -392,13 +359,13 @@ local function sendAdminCommandLog(commandName, xPlayer, args, source)
         end
 
         if hasKeys then
-            -- parsed ESX args (keyed by argument name)
+
             for k, v in pairs(args) do
                 local label = ARG_LABELS[k] or tostring(k)
                 fields[#fields + 1] = {name = label, value = describeArg(v), inline = true}
             end
         else
-            -- raw console args (array of strings)
+
             for i, v in ipairs(args) do
                 fields[#fields + 1] = {name = "Arg " .. i, value = tostring(v), inline = true}
             end
@@ -411,8 +378,6 @@ local function sendAdminCommandLog(commandName, xPlayer, args, source)
     fields[#fields + 1] = {name = "🌐 IP", value = ip, inline = true}
     fields[#fields + 1] = {name = "🪪 HWID", value = hwid, inline = true}
 
-    -- Resolve the targeted player (args may carry an xPlayer object, a numeric
-    -- src or a numeric string) so the log shows WHO was acted on, with their IDs.
     local targetInfo = nil
     if type(args) == "table" then
         for _, key in ipairs({ "playerId", "target", "player", "id", "stateId" }) do
@@ -451,7 +416,6 @@ local function sendAdminCommandLog(commandName, xPlayer, args, source)
         fields[#fields + 1] = {name = "🎯 Target Discord", value = tostring(targetInfo.discord), inline = true}
     end
 
-    -- Console + database log (in addition to the Discord webhook below).
     local argSummary = ""
     if type(args) == "table" then
         local parts = {}
@@ -494,8 +458,6 @@ local function sendAdminCommandLog(commandName, xPlayer, args, source)
         }}
     }
 
-    -- Per-command webhook override (separate channel per command),
-    -- otherwise Config.DiscordWebhook, otherwise legacy Config.AdminLogWebhook.
     local webhook = (Config.CommandLogs and Config.CommandLogs[name])
         or (Config.DiscordWebhook and Config.DiscordWebhook ~= '' and Config.DiscordWebhook)
         or Config.AdminLogWebhook
@@ -534,13 +496,6 @@ local function sendAdminCommandLog(commandName, xPlayer, args, source)
     attemptWebhook(1)
 end
 
--- ============================================================
--- Manual detailed admin log embeds (used by individual commands
--- for richer per-action embeds).
--- FIX: this function was called in ~28 commands but NEVER defined,
--- which threw "attempt to index a nil value (field 'DiscordLogFields')"
--- in the middle of every one of those commands.
--- ============================================================
 local LOG_COLORS = {
     red = 15158332, pink = 15155347, green = 4437441, blue = 3443423,
     purple = 10181046, orange = 15105570, yellow = 16766720, gray = 9804964,
@@ -626,7 +581,6 @@ ESX.DiscordLogFields = function(category, title, color, fields)
     attemptWebhook(1)
 end
 
--- Groups allowed per command (populated when ESX.RegisterCommand is used).
 local registeredGroups = {}
 
 local originalRegisterCommand = RegisterCommand
@@ -643,7 +597,7 @@ RegisterCommand = function(commandName, handler, restricted)
         local isConsole = (source == 0 or source == "0")
 
         if allowed then
-            -- Server-side group gate (authoritative; cannot be spoofed).
+
             if not isConsole and (not xPlayer or not hasGroupAccess(xPlayer, allowed)) then
                 if xPlayer then
                     TriggerClientEvent('esx:showNotification', source, '~r~You do not have permission to use this command.')
@@ -654,15 +608,12 @@ RegisterCommand = function(commandName, handler, restricted)
                 return false
             end
         else
-            -- Raw command: keep the legacy duty enforcement.
+
             if not enforceAdminDuty(commandName, source, xPlayer) then
                 return false
             end
         end
 
-        -- Log raw (non-ESX) commands here. ESX-registered commands are logged
-        -- with their parsed args inside the ESX.RegisterCommand wrapper, so we
-        -- skip them here to avoid double logging.
         if allowed == nil then
             local success, err = pcall(function()
                 sendAdminCommandLog(commandName, xPlayer, args, source)
@@ -680,9 +631,6 @@ RegisterCommand = function(commandName, handler, restricted)
         end
     end
 
-    -- Commands that carry a group list are registered UNRESTRICTED so our own
-    -- server-side group check is the single source of truth. This removes the
-    -- dependency on ACE principals / server.cfg licenses entirely.
     local effectiveRestricted = (allowed ~= nil) and false or restricted
     return originalRegisterCommand(commandName, wrappedHandler, effectiveRestricted)
 end
@@ -776,9 +724,6 @@ local function notifyTargetPlayer(targetPlayer, message)
     end
 end
 
--- Returns the player's RP display name as "Firstname Lastname".
--- Reads firstName/lastName from ESX variables first (esx_identity / multichar),
--- then from the users table, then falls back to the FiveM (Steam) name.
 local function getPlayerFullName(xPlayer)
     if not xPlayer then return "Unknown" end
 
@@ -828,12 +773,11 @@ RegisterCommand("aa", function(source)
 
     local isDuty = xPlayer.get("aduty")
 
-    -- OFF DUTY
     if isDuty then
         xPlayer.set("aduty", nil)
         AdminsOnDuty[source] = nil
 
-        TriggerClientEvent('showun:sett', source, false) -- hide ID
+        TriggerClientEvent('showun:sett', source, false)
         TriggerClientEvent("admin:updateAdmins", -1, AdminsOnDuty)
         TriggerClientEvent("admin:setGodmode", source, false)
         TriggerEvent('mc-admin/server/set-duty-state', source, false)
@@ -842,7 +786,6 @@ RegisterCommand("aa", function(source)
         return
     end
 
-    -- ON DUTY
     xPlayer.set("aduty", true)
     AdminsOnDuty[source] = {
         id = source,
@@ -850,7 +793,7 @@ RegisterCommand("aa", function(source)
         rank = group
     }
 
-    TriggerClientEvent('showun:sett', source, true) -- show ID
+    TriggerClientEvent('showun:sett', source, true)
     TriggerClientEvent("admin:updateAdmins", -1, AdminsOnDuty)
     TriggerClientEvent("admin:setGodmode", source, true)
     TriggerEvent('mc-admin/server/set-duty-state', source, true)
@@ -858,15 +801,11 @@ RegisterCommand("aa", function(source)
     TriggerClientEvent('esx:showNotification', source, 'You are ON duty')
 end, false)
 
-
-
 AddEventHandler('playerDropped', function()
     AdminsOnDuty[source] = nil
     TriggerClientEvent("admin:updateAdmins", -1, AdminsOnDuty)
 end)
 
--- Sync the ACE principal from the player's DB group when they load, so ranks
--- persist across restarts for other ACE-based resources as well.
 AddEventHandler('esx:playerLoaded', function(a, b)
     local xPlayer = (type(b) == 'table' and b) or (type(a) == 'table' and a)
     local src = xPlayer and xPlayer.source
@@ -875,12 +814,10 @@ AddEventHandler('esx:playerLoaded', function(a, b)
     if grp then
         syncPrincipal(src, nil, grp)
     end
-    -- FIX: new (re)loaded players must receive the on-duty list, otherwise
-    -- they never see the overhead tags until the next /aa toggle.
+
     TriggerClientEvent("admin:updateAdmins", src, AdminsOnDuty)
 end)
 
--- On resource start, sync every player already online.
 CreateThread(function()
     Wait(2000)
     for _, src in ipairs(ESX.GetPlayers()) do
@@ -903,7 +840,6 @@ ESX.RegisterServerCallback('getOwnedVehicles', function(source, cb)
     end)
 end)
 
--- Server-side event to generate a duplicate key
 RegisterServerEvent('createVehicleKey')
 AddEventHandler('createVehicleKey', function(plate)
     local xPlayer = ESX.GetPlayerFromId(source)
@@ -919,24 +855,20 @@ AddEventHandler('createVehicleKey', function(plate)
     TriggerClientEvent('esx:showNotification', source, 'Duplicate key created for vehicle plate: ' .. safePlate)
 end)
 
-
 function ShufflePlate(plate)
     local shuffledPlate = {}
-    -- Convert the plate into a table of characters
+
     for i = 1, #plate do
         table.insert(shuffledPlate, plate:sub(i, i))
     end
 
-    -- Shuffle the table randomly
     for i = #shuffledPlate, 2, -1 do
         local j = math.random(i)
         shuffledPlate[i], shuffledPlate[j] = shuffledPlate[j], shuffledPlate[i]
     end
 
-    -- Join the shuffled table into a string
     return table.concat(shuffledPlate)
 end
-
 
 RegisterNetEvent("admin:setDuty", function(state)
     local src = source
@@ -960,7 +892,6 @@ RegisterNetEvent("admin:setDuty", function(state)
     TriggerClientEvent("admin:updateAdmins", -1, AdminsOnDuty)
 end)
 
--- Command: changeped
 RegisterCommand("changeped", function(source, args)
     local xPlayer = ESX.GetPlayerFromId(source)
     if not xPlayer or not isAllowedPlayer(xPlayer) then return end
@@ -980,7 +911,6 @@ RegisterCommand("changeped", function(source, args)
     notifyTargetPlayer(targetPlayer, '~y~An admin changed your ped model.')
 end, false)
 
-
 ESX.RegisterCommand('vanish', {'headadmin','developer','management','gamemaster'}, function(xPlayer, args, showError)
 	TriggerClientEvent("aduty:vanish", xPlayer.source)
 end, false, {
@@ -988,7 +918,6 @@ end, false, {
 	validate = false,
 	arguments = {}
 })
-
 
 ESX.RegisterCommand("setarmor", {'admin','senioradmin','headadmin','developer','management','gamemaster'}, function(xPlayer, args, showError)
 	local armor = sanitizeArmor(args.armor)
@@ -1009,9 +938,8 @@ end, false, {
 	}
 })
 
-
 ESX.RegisterCommand("healall", {'management','gamemaster'}, function(xPlayer, args, showError)
-    local xPlayers = ESX.GetPlayers() -- get all player IDs
+    local xPlayers = ESX.GetPlayers()
 
     for i=1, #xPlayers, 1 do
         TriggerClientEvent('esx_basicneeds:healPlayer', xPlayers[i])
@@ -1019,7 +947,6 @@ ESX.RegisterCommand("healall", {'management','gamemaster'}, function(xPlayer, ar
 
     xPlayer.showNotification('All players have been healed.')
 end, {help = 'Heal all players'})
-
 
 ESX.RegisterCommand("heal",{'helper'}, function(xPlayer, args, showError)
     local targetId = tonumber(args[1])
@@ -1039,7 +966,6 @@ ESX.RegisterCommand("heal",{'helper'}, function(xPlayer, args, showError)
         showError('Player with ID ' .. targetId .. ' not found.')
     end
 end, {help = 'Heal a specific player', params = {{name = 'playerId', help = 'The ID of the player to heal'}}})
-
 
 ESX.RegisterCommand(
     "car",
@@ -1187,63 +1113,6 @@ local upgrades = Config.SpawnVehMaxUpgrades and {
     modArmor = false,
     windowTint = 0,
 } or {}
-
---[[ESX.RegisterCommand(
-    "car",
-    "admin",
-    function(xPlayer, args, showError)
-        if not xPlayer then
-            return showError("[^1ERROR^7] The xPlayer value is nil")
-        end
-
-        local playerPed = GetPlayerPed(xPlayer.source)
-        local playerCoords = GetEntityCoords(playerPed)
-        local playerHeading = GetEntityHeading(playerPed)
-        local playerVehicle = GetVehiclePedIsIn(playerPed, false)
-
-        if not args.car or type(args.car) ~= "string" then
-            args.car = "adder"
-        end
-
-        if playerVehicle then
-            DeleteEntity(playerVehicle)
-        end
-
-        if Config.AdminLogging then
-            ESX.DiscordLogFields("UserActions", "Spawn Car /car Triggered!", "pink", {
-                { name = "Player", value = xPlayer and xPlayer.name or "Server Console", inline = true },
-                { name = "ID", value = xPlayer and xPlayer.source or "Unknown ID", inline = true },
-                { name = "Vehicle", value = args.car, inline = true },
-            })
-        end
-
-        ESX.OneSync.SpawnVehicle(args.car, playerCoords, playerHeading, upgrades, function(networkId)
-            if networkId then
-                local vehicle = NetworkGetEntityFromNetworkId(networkId)
-                for _ = 1, 20 do
-                    Wait(0)
-                    SetPedIntoVehicle(playerPed, vehicle, -1)
-
-                    if GetVehiclePedIsIn(playerPed, false) == vehicle then
-                        break
-                    end
-                end
-                if GetVehiclePedIsIn(playerPed, false) ~= vehicle then
-                    showError("[^1ERROR^7] The player could not be seated in the vehicle")
-                end
-            end
-        end)
-    end,
-    false,
-    {
-        help = TranslateCap("command_car"),
-        validate = false,
-        arguments = {
-            { name = "car", validate = false, help = TranslateCap("command_car_car"), type = "string" },
-        },
-    }
-)--]]
-
 
 ESX.RegisterCommand(
     { "cardel", "dv" },
@@ -1433,40 +1302,6 @@ if not Config.CustomInventory then
         }
     )
 
-    -- ESX.RegisterCommand(
-    --     "giveweapon",
-    --     {'administrator','supervisor','manager','gamemaster','developer' , 'owner'},
-    --     function(xPlayer, args, showError)
-
-    --         if args.playerId.hasWeapon(args.weapon) then
-    --             return showError(TranslateCap("command_giveweapon_hasalready"))
-    --         end
-
-    --         -- *** FIXED: کد مشکل‌دار اینجا اصلاح شد ***
-    --         args.playerId.addWeapon(args.weapon, args.ammo)
-
-    --         if Config.AdminLogging then
-    --             ESX.DiscordLogFields("UserActions", "Give Weapon /giveweapon Triggered!", "pink", {
-    --                 { name = "Player", value = xPlayer and xPlayer.name or "Server Console", inline = true },
-    --                 { name = "ID", value = xPlayer and xPlayer.source or "Unknown ID", inline = true },
-    --                 { name = "Target", value = args.playerId.name, inline = true },
-    --                 { name = "Weapon", value = args.weapon, inline = true },
-    --                 { name = "Ammo", value = args.ammo, inline = true },
-    --             })
-    --         end
-    --     end,
-    --     true,
-    --     {
-    --         help = TranslateCap("command_giveweapon"),
-    --         validate = true,
-    --         arguments = {
-    --             { name = "playerId", help = TranslateCap("commandgeneric_playerid"), type = "player" },
-    --             { name = "weapon", help = TranslateCap("command_giveweapon_weapon"), type = "weapon" },
-    --             { name = "ammo", help = TranslateCap("command_giveweapon_ammo"), type = "number" },
-    --         },
-    --     }
-    -- )
-
     ESX.RegisterCommand(
         "giveammo",
         {'gamemaster'},
@@ -1616,7 +1451,6 @@ if not Config.CustomInventory then
     )
 end
 
--- Hard allowlist check (only used when Config.OwnerIdentifiers is non-empty).
 local function isOwnerIdentifierAllowed(src)
     if not Config.OwnerIdentifiers or #Config.OwnerIdentifiers == 0 then
         return true
@@ -1633,7 +1467,7 @@ local function isOwnerIdentifierAllowed(src)
 end
 
 ESX.RegisterCommand('addadmin', {'founder'}, function(xPlayer, args)
-    -- Runs from the server console when xPlayer is false/nil.
+
     local isConsole = (xPlayer == false or xPlayer == nil)
 
     local function notify(msg)
@@ -1644,7 +1478,6 @@ ESX.RegisterCommand('addadmin', {'founder'}, function(xPlayer, args)
         end
     end
 
-    -- Only the top rank (Game Master) or the server console may use this.
     if not isConsole and not isTopRankPlayer(xPlayer) then
         notify('~r~Only the Founder rank can use /addadmin.')
         return
@@ -1670,7 +1503,6 @@ ESX.RegisterCommand('addadmin', {'founder'}, function(xPlayer, args)
 
     group = normalizeGroup(group)
 
-    -- Whitelist: only allow configured groups (blocks superadmin / arbitrary groups).
     local allowedSet = {}
     for _, g in ipairs(Config.AllowedSetGroups or {}) do
         allowedSet[normalizeGroup(g)] = true
@@ -1685,7 +1517,6 @@ ESX.RegisterCommand('addadmin', {'founder'}, function(xPlayer, args)
         return
     end
 
-    -- A player cannot demote another top-rank staff; the console can change anyone.
     if not isConsole and targetPlayer.source ~= xPlayer.source and isTopRankPlayer(targetPlayer) then
         notify('~r~You cannot change the group of another top-rank staff.')
         return
@@ -1694,7 +1525,6 @@ ESX.RegisterCommand('addadmin', {'founder'}, function(xPlayer, args)
     local oldGroup = resolvePlayerGroup(targetPlayer)
     targetPlayer.setGroup(group)
 
-    -- Best-effort ACE principal sync for other ACE-based resources.
     syncPrincipal(targetPlayer.source, oldGroup, group)
 
     notify(string.format("~g~Set %s to group %s", targetPlayer.getName(), group))
@@ -1724,7 +1554,6 @@ end, true, {
     }
 })
 
-
 ESX.RegisterCommand(
     "save",
     {'developer'},
@@ -1745,29 +1574,6 @@ ESX.RegisterCommand(
 ESX.RegisterCommand("saveall",  {'developer'}, function()
     Core.SavePlayers()
 end, true, { help = TranslateCap("command_saveall") })
-
---[[ESX.RegisterCommand("group", {'admin','moderator','manager','gamemaster', 'developer'}, function(xPlayer, _, _)
-    print(("%s, you are currently: ^5%s^0"):format(xPlayer.getName(), xPlayer.getGroup()))
-end, true)
-
-ESX.RegisterCommand("job", {'admin','moderator','manager','gamemaster', 'developer'}, function(xPlayer, _, _)
-	local job = xPlayer.getJob()
-
-    print(("%s, your job is: ^5%s^0 - ^5%s^0 - ^5%s^0"):format(xPlayer.getName(), job.name, job.grade_label, job.onDuty and "On Duty" or "Off Duty"))
-end, false)
-
-ESX.RegisterCommand("info",{'admin','moderator','manager','gamemaster', 'developer'}, function(xPlayer)
-    local job = xPlayer.getJob().name
-    print(("^2ID: ^5%s^0 | ^2Name: ^5%s^0 | ^2Group: ^5%s^0 | ^2Job: ^5%s^0"):format(xPlayer.source, xPlayer.getName(), xPlayer.getGroup(), job))
-end, false)
-
-ESX.RegisterCommand("playtime", {'admin','moderator','manager','gamemaster', 'developer'}, function(xPlayer)
-    local playtime = xPlayer.getPlayTime()
-    local days = math.floor(playtime / 86400)
-    local hours = math.floor((playtime % 86400) / 3600)
-    local minutes = math.floor((playtime % 3600) / 60)
-    print(("Playtime: ^5%s^0 Days | ^5%s^0 Hours | ^5%s^0 Minutes"):format(days, hours, minutes))
-end, false)--]]
 
 ESX.RegisterCommand("coords",{'helper'}, function(xPlayer)
     local ped = GetPlayerPed(xPlayer.source)
@@ -1791,7 +1597,7 @@ ESX.RegisterCommand(
     "goto",
     {'helper'},
     function(xPlayer, args)
-        -- require admin to be on-duty (unified: /aa here or /duty in vn-adminmenu)
+
         if not isPlayerOnDuty(xPlayer) then
             TriggerClientEvent('esx:showNotification', xPlayer.source, 'You are not a Duty ! (use /aa or /duty)')
             return
@@ -1800,10 +1606,8 @@ ESX.RegisterCommand(
         local xTarget = args.playerId
         local targetCoords = xTarget.getCoords()
 
-        -- teleport admin
         xPlayer.setCoords(targetCoords)
 
-        -- notify target player
         notifyTargetPlayer(xTarget, "~y~An admin has teleported to you.")
 
         if Config.AdminLogging then
@@ -1826,12 +1630,11 @@ ESX.RegisterCommand(
     }
 )
 
-
 ESX.RegisterCommand(
     "bring",
     {'helper'},
     function(xPlayer, args)
-        -- require admin to be on-duty (unified: /aa here or /duty in vn-adminmenu)
+
         if not isPlayerOnDuty(xPlayer) then
             TriggerClientEvent('esx:showNotification', xPlayer.source, 'You are not a Duty ! (use /aa or /duty)')
             return
@@ -1941,14 +1744,13 @@ ESX.RegisterCommand("noclip", {'helper'}, function(xPlayer)
 end, false)
 
 ESX.RegisterCommand("players", {'developer'}, function()
-    local xPlayers = ESX.GetExtendedPlayers() -- Returns all xPlayers
+    local xPlayers = ESX.GetExtendedPlayers()
     print(("^5%s^2 online player(s)^0"):format(#xPlayers))
     for i = 1, #xPlayers do
         local xPlayer = xPlayers[i]
         print(("^1[^2ID: ^5%s^0 | ^2Name : ^5%s^0 | ^2Group : ^5%s^0 | ^2Identifier : ^5%s^1]^0\n"):format(xPlayer.source, xPlayer.getName(), xPlayer.getGroup(), xPlayer.identifier))
     end
 end, true)
-
 
 ESX.RegisterCommand('kick', {'helper','seniorhelper','headhelper','admin','senioradmin','headadmin','developer','management','gamemaster'}, function(xPlayer, args, showEror)
     if not isPlayerOnDuty(xPlayer) then
@@ -1981,7 +1783,6 @@ end, true, {help = 'kick player', validate = false, arguments = {
     {name = 'reason', help = 'reason kick player', type = 'any'},
 }})
 
-
 RegisterCommand('az', function(source)
     local xPlayer = ESX.GetPlayerFromId(source)
     if not xPlayer or not isAllowedPlayer(xPlayer) then return end
@@ -1989,19 +1790,18 @@ RegisterCommand('az', function(source)
     TriggerClientEvent('chatMessage', source, "^8[FLURY-Admin-Zone] ^2"..GetPlayerName(source).." ^5Shoma ^3Raftid ^9Be ^2Admin Zone")
 end)
 
-
 ESX.RegisterCommand('pskin', {'admin','senioradmin','headadmin','developer','management','gamemaster'}, function(xPlayer, args, showError)
-    local targetPlayerId = tonumber(args.playerId) -- Target player ID
+    local targetPlayerId = tonumber(args.playerId)
 
     if not targetPlayerId then
         showError('Usage: /pskin [PLAYERID]')
         return
     end
 
-    local targetPlayer = ESX.GetPlayerFromId(targetPlayerId) -- Find the target player by ID
+    local targetPlayer = ESX.GetPlayerFromId(targetPlayerId)
 
     if targetPlayer then
-        -- Trigger the event to open the saveable skin menu for the target player
+
         targetPlayer.triggerEvent('esx_skin:openSaveableMenu')
         xPlayer.showNotification('Opened the skin menu for player ID ' .. targetPlayerId)
     else
@@ -2011,8 +1811,6 @@ end, true, {help = 'Open the skin menu for a player.', arguments = {
     {name = 'playerId', help = 'The ID of the target player', type = 'number'}
 }})
 
-
--- Clear Inventory Command
 ESX.RegisterCommand('clrinv', {'admin','senioradmin','headadmin','developer','management','gamemaster'}, function(xPlayer, args, showError)
     local targetId = tonumber(args.playerId)
     if not targetId then
@@ -2026,7 +1824,6 @@ ESX.RegisterCommand('clrinv', {'admin','senioradmin','headadmin','developer','ma
         return
     end
 
-    -- Clear inventory
     for i = 1, #target.inventory do
         local item = target.inventory[i]
         if item and item.count > 0 then
@@ -2039,7 +1836,6 @@ ESX.RegisterCommand('clrinv', {'admin','senioradmin','headadmin','developer','ma
 
     TriggerEvent('esx:playerInventoryCleared', target)
 
-    -- Logging
     if Config.AdminLogging then
         ESX.DiscordLogFields("UserActions", "Clear Inventory /clrinv Triggered!", "pink", {
             { name = "Executor", value = xPlayer and xPlayer.getName() or "Server Console", inline = true },
@@ -2056,7 +1852,6 @@ end, true, {
     },
 })
 
--- Clear Loadout Command
 ESX.RegisterCommand('clrlo', {'management','gamemaster'}, function(xPlayer, args, showError)
     local targetId = tonumber(args.playerId)
     if not targetId then
@@ -2070,7 +1865,6 @@ ESX.RegisterCommand('clrlo', {'management','gamemaster'}, function(xPlayer, args
         return
     end
 
-    -- Clear loadout (reverse loop to safely remove while iterating)
     for i = #target.loadout, 1, -1 do
         local weapon = target.loadout[i]
         if weapon then
@@ -2083,7 +1877,6 @@ ESX.RegisterCommand('clrlo', {'management','gamemaster'}, function(xPlayer, args
 
     TriggerEvent('esx:playerLoadoutCleared', target)
 
-    -- Logging
     if Config.AdminLogging then
         ESX.DiscordLogFields("UserActions", "/clrlo Triggered!", "pink", {
             { name = "Executor", value = xPlayer and xPlayer.getName() or "Server Console", inline = true },
@@ -2100,12 +1893,10 @@ end, true, {
     },
 })
 
-
 RegisterCommand('addcar', function(source, args)
     local xPlayer = ESX.GetPlayerFromId(source)
     if not xPlayer then return end
 
-    -- 🔐 Admin check
     if not hasGroupAccess(xPlayer, {'developer','management','gamemaster'}) then
         TriggerClientEvent('ox_lib:notify', source, {
             type = 'error',
@@ -2114,7 +1905,6 @@ RegisterCommand('addcar', function(source, args)
         return
     end
 
-    -- 🎯 Target ID
     local targetId = tonumber(args[1])
     if not targetId then
         TriggerClientEvent('ox_lib:notify', source, {
@@ -2133,11 +1923,10 @@ RegisterCommand('addcar', function(source, args)
         return
     end
 
-    -- 🚗 Must sit in vehicle (اصلاح شده)
     local ped = GetPlayerPed(source)
-    local vehicle = GetVehiclePedIsIn(ped, false) -- گرفتن مستقیم وسیله نقلیه
+    local vehicle = GetVehiclePedIsIn(ped, false)
 
-    if not DoesEntityExist(vehicle) then -- بررسی وجود وسیله نقلیه
+    if not DoesEntityExist(vehicle) then
         TriggerClientEvent('ox_lib:notify', source, {
             type = 'error',
             description = 'You must be inside a vehicle.'
@@ -2147,7 +1936,6 @@ RegisterCommand('addcar', function(source, args)
 
     local plate = GetVehicleNumberPlateText(vehicle)
 
-    -- ❌ Prevent duplicate
     local exist = MySQL.single.await(
         'SELECT plate FROM owned_vehicles WHERE plate = ?',
         { plate }
@@ -2161,12 +1949,10 @@ RegisterCommand('addcar', function(source, args)
         return
     end
 
-    -- 📦 Get vehicle props
     local netId = NetworkGetNetworkIdFromEntity(vehicle)
     local props = lib.callback.await('lunar_garage:getVehicleProperties', source, netId)
     if not props then return end
 
-    -- 💾 Insert
     MySQL.insert.await([[
         INSERT INTO owned_vehicles (owner, plate, vehicle, stored, type, job)
         VALUES (?, ?, ?, ?, ?, NULL)
@@ -2183,36 +1969,6 @@ RegisterCommand('addcar', function(source, args)
         description = 'Vehicle added to ID '..targetId
     })
 end)
-
--- RegisterCommand('setjob', function(source, args)
---     local xAdmin = ESX.GetPlayerFromId(source)
-
---     -- چک کردن پرمیشن
---     if xAdmin.getGroup() ~= 'admin' and xAdmin.getGroup() ~= '' then
---         xAdmin.showNotification("Shoma Ejaze Estefade Az In Kamand Ra Nadarid⚠️ ")
---         return
---     end
-
---     local targetId = tonumber(args[1])
---     local job = tostring(args[2])
---     local grade = tonumber(args[3])
-
---     if not targetId or not job or not grade then
---         xAdmin.showNotification("Format Sahih : /setjob [id] [job] [grade]")
---         return
---     end
-
---     local xPlayer = ESX.GetPlayerFromId(targetId)
-
---     if not xPlayer then
---         xAdmin.showNotification(" Player Peida Nashod")
---         return
---     end
-
---     xPlayer.setJob(job, grade)
---     xPlayer.showNotification("Shoma Shoghle Jadid Gereftid: " .. job)
---     xAdmin.showNotification("Shoghl Set Shod Bara Player: " .. targetId)
--- end)
 
 RegisterCommand("admingoto", function(source, args)
     local xPlayer = ESX.GetPlayerFromId(source)
@@ -2232,7 +1988,6 @@ RegisterCommand("admingoto", function(source, args)
     xPlayer.setCoords(coords)
 
 end, false)
-
 
 RegisterCommand("testgroup", function(source)
     local xPlayer = ESX.GetPlayerFromId(source)
@@ -2267,7 +2022,6 @@ RegisterCommand("playerinfo", function(source, args)
         if string.find(id,"ip:") then ip = id end
     end
 
-    -- HWID
     local hwid = "N/A"
     for i=0,5 do
         local token = GetPlayerToken(targetId, i)
@@ -2309,7 +2063,6 @@ RegisterCommand("playerinfo", function(source, args)
     print("Bank: $"..bank)
     print("Black Money: $"..black)
 
-    -- BAN
     MySQL.Async.fetchAll("SELECT * FROM bans WHERE identifier = @identifier", {
         ["@identifier"] = license
     }, function(bans)
@@ -2326,7 +2079,6 @@ RegisterCommand("playerinfo", function(source, args)
 
     end)
 
-    -- WARNS
     MySQL.Async.fetchAll("SELECT * FROM warnings WHERE identifier = @identifier", {
         ["@identifier"] = license
     }, function(warns)
@@ -2336,7 +2088,6 @@ RegisterCommand("playerinfo", function(source, args)
 
     end)
 
-    -- VEHICLES
     MySQL.Async.fetchAll("SELECT plate, vehicle FROM owned_vehicles WHERE owner = @owner", {
         ["@owner"] = target.identifier
     }, function(vehicles)
@@ -2360,46 +2111,6 @@ RegisterCommand("playerinfo", function(source, args)
 
 end, false)
 
--- ESX.RegisterCommand(
--- "giveweapon",
--- {'administrator','supervisor','manager','gamemaster','developer','owner'},
--- function(xPlayer, args, showError)
-
---     local targetPlayer = args.playerId
---     local weapon = string.lower(args.weapon)
---     local ammo = args.ammo or 250
-
---     local success, response = exports.ox_inventory:AddItem(targetPlayer.source, weapon, 1, {
---         ammo = ammo
---     })
-
---     if not success then
---         return showError("Failed to give weapon")
---     end
-
---     if Config.AdminLogging then
---         ESX.DiscordLogFields("UserActions", "Give Weapon /giveweapon Triggered!", "pink", {
---             { name = "Admin", value = xPlayer and xPlayer.name or "Console", inline = true },
---             { name = "Admin ID", value = xPlayer and xPlayer.source or "Unknown", inline = true },
---             { name = "Target", value = targetPlayer.name, inline = true },
---             { name = "Weapon", value = weapon, inline = true },
---             { name = "Ammo", value = ammo, inline = true },
---         })
---     end
-
--- end,
--- true,
--- {
---     help = "Give weapon to player",
---     validate = true,
---     arguments = {
---         { name = "playerId", help = "Player ID", type = "player" },
---         { name = "weapon", help = "weapon_pistol", type = "string" },
---         { name = "ammo", help = "Ammo", type = "number" },
---     },
--- })
-
-
 ESX.RegisterCommand(
 "giveweapon",
 {'headadmin','developer','management','gamemaster'},
@@ -2409,7 +2120,6 @@ function(xPlayer, args, showError)
     local weapon = string.lower(args.weapon)
     local ammo = args.ammo or 250
 
-    -- اگر weapon_ نداشت اضافه کن
     if not weapon:find("weapon_") then
         weapon = "weapon_" .. weapon
     end
