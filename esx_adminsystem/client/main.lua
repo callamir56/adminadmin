@@ -259,19 +259,41 @@ local RankLabels = {
 }
 
 local RankColors = {
-    helper        = { 88,  201, 108 },
-    seniorhelper  = { 46,  204, 113 },
-    headhelper    = { 39,  174, 96  },
-    admin         = { 52,  152, 219 },
-    senioradmin   = { 155, 89,  182 },
-    headadmin     = { 142, 68,  173 },
-    managers      = { 241, 196, 15  },
-    management    = { 230, 126, 34  },
-    gamemaster    = { 231, 76,  60  },
-    developer     = { 127, 140, 141 },
-    leaddeveloper = { 52,  73,  94  },
-    coowner       = { 212, 175, 55  },
-    owner         = { 231, 76,  60  }
+    verify1         = { 149, 165, 166 },
+    verify2         = { 127, 140, 141 },
+    helper          = { 46, 204, 113 },
+    supporter       = { 26, 188, 156 },
+    admin           = { 52, 152, 219 },
+    headadmin       = { 41, 128, 185 },
+    moderator       = { 155, 89, 182 },
+    administrator   = { 142, 68, 173 },
+    director        = { 230, 126, 34 },
+    coordinator     = { 243, 156, 18 },
+    gangmanager     = { 211, 84, 0 },
+    factionmanager  = { 192, 57, 43 },
+    manager         = { 231, 76, 60 },
+    perm14          = { 52, 73, 94 },
+    perm15          = { 44, 62, 80 },
+    perm16          = { 127, 140, 141 },
+    perm17          = { 149, 165, 166 },
+    perm18          = { 22, 160, 133 },
+    perm19          = { 39, 174, 96 },
+    servermanager   = { 241, 196, 15 },
+    generalmanager  = { 212, 175, 55 },
+    founder         = { 255, 215, 0 },
+
+    -- Legacy ESX group colors.
+    seniorhelper    = { 26, 188, 156 },
+    headhelper      = { 155, 89, 182 },
+    senioradmin     = { 41, 128, 185 },
+    managers        = { 231, 76, 60 },
+    management      = { 231, 76, 60 },
+    gamemaster      = { 255, 215, 0 },
+    developer       = { 142, 68, 173 },
+    leaddeveloper   = { 230, 126, 34 },
+    coowner         = { 212, 175, 55 },
+    owner           = { 255, 215, 0 },
+    superadmin      = { 255, 215, 0 }
 }
 
 local MAX_DISTANCE = (Config and Config.TagVisibleDistance) or 30.0
