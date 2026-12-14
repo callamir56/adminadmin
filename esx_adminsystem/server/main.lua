@@ -77,7 +77,7 @@ end
 -- ------------------------------------------------------------
 -- Commands in this resource are enforced with a server-side group
 -- check (not FiveM ACE principals), so a rank assigned through
--- /setgroup takes effect immediately without touching server.cfg.
+-- /addadmin takes effect immediately without touching server.cfg.
 -- ============================================================
 
 local GROUP_HIERARCHY = {}
@@ -103,16 +103,23 @@ getGroupRank = function(group)
     -- Legacy rank names are mapped onto the current hierarchy so accounts
     -- that still carry an old rank keep working.
     local LEGACY = {
-        superadmin    = "gamemaster",
-        owner         = "gamemaster",
-        coowner       = "gamemaster",
-        leaddeveloper = "management",
-        managers      = "management",
+        -- Legacy ESX groups map into the new canonical 22-rank system.
+        seniorhelper  = "supporter",
+        headhelper    = "moderator",
+        senioradmin   = "headadmin",
+        developer     = "administrator",
+        management    = "manager",
+        managers      = "manager",
+        leaddeveloper = "director",
+        gamemaster    = "founder",
+        owner         = "founder",
+        coowner       = "generalmanager",
+        superadmin    = "founder",
     }
     return GROUP_HIERARCHY[LEGACY[g] or g]
 end
 
--- Highest rank (gamemaster) — the only rank allowed to use /setgroup.
+-- Highest rank (founder) — the only rank allowed to use /addadmin.
 local function isTopRankPlayer(xPlayer)
     if not xPlayer then return false end
     local r = getGroupRank(resolvePlayerGroup(xPlayer))
@@ -1625,7 +1632,7 @@ local function isOwnerIdentifierAllowed(src)
     return false
 end
 
-ESX.RegisterCommand('setgroup', {'gamemaster'}, function(xPlayer, args)
+ESX.RegisterCommand('addadmin', {'founder'}, function(xPlayer, args)
     -- Runs from the server console when xPlayer is false/nil.
     local isConsole = (xPlayer == false or xPlayer == nil)
 
@@ -1639,12 +1646,12 @@ ESX.RegisterCommand('setgroup', {'gamemaster'}, function(xPlayer, args)
 
     -- Only the top rank (Game Master) or the server console may use this.
     if not isConsole and not isTopRankPlayer(xPlayer) then
-        notify('~r~Only the highest rank (Game Master) can use /setgroup.')
+        notify('~r~Only the Founder rank can use /addadmin.')
         return
     end
 
     if not isConsole and not isOwnerIdentifierAllowed(xPlayer.source) then
-        notify('~r~You are not authorized to use /setgroup.')
+        notify('~r~You are not authorized to use /addadmin.')
         return
     end
 
@@ -1699,7 +1706,7 @@ ESX.RegisterCommand('setgroup', {'gamemaster'}, function(xPlayer, args)
     if Config.AdminLogging then
         local executorName = isConsole and "Server Console" or xPlayer.getName()
         local executorId = isConsole and "0" or tostring(xPlayer.source)
-        ESX.DiscordLogFields("UserActions", "/setgroup Triggered!", "pink", {
+        ESX.DiscordLogFields("UserActions", "/addadmin Triggered!", "pink", {
             { name = "Executor", value = executorName, inline = true },
             { name = "Executor ID", value = executorId, inline = true },
             { name = "Target", value = targetPlayer.getName(), inline = true },
@@ -1709,7 +1716,7 @@ ESX.RegisterCommand('setgroup', {'gamemaster'}, function(xPlayer, args)
         })
     end
 end, true, {
-    help = "Set a player's group (gamemaster or console)",
+    help = "Assign an admin rank (founder or console)",
     validate = true,
     arguments = {
         { name = "playerId", help = "The player ID", type = "player" },

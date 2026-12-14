@@ -246,8 +246,8 @@ local RankLabels = {
 
     -- Legacy ESX group aliases, for existing player records.
     seniorhelper    = "SUPPORTER",
-    headhelper      = "HELPER",
-    senioradmin     = "ADMIN",
+    headhelper      = "MODERATOR",
+    senioradmin     = "HEAD ADMIN",
     management      = "MANAGER",
     managers        = "MANAGER",
     developer       = "ADMINISTRATOR",

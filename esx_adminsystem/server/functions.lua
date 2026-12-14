@@ -5,7 +5,7 @@ AdminTags = {}
 -- Build linear group inheritance (helper <- seniorhelper <- ... <- owner).
 -- This only matters for OTHER ACE-based resources; esx_adminsystem's own
 -- commands use a server-side group check and do NOT depend on ACE at all.
--- NOTE: for the principal sync in /setgroup (and on player load) to reach
+-- NOTE: for the principal sync in /addadmin (and on player load) to reach
 -- other ACE-based resources, add these lines to server.cfg:
 --   add_ace resource.esx_adminsystem command.add_principal allow
 --   add_ace resource.esx_adminsystem command.remove_principal allow

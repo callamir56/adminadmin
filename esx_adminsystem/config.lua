@@ -31,56 +31,27 @@ Config.RequireAdminDuty = true
 -- How far (in game meters) a player can be from an on-duty admin in order
 -- to see their overhead tag ("GROUP | Firstname Lastname").
 Config.TagVisibleDistance = 30.0
-Config.AllowAa = {
-    "helper",
-    "seniorhelper",
-    "headhelper",
-    "admin",
-    "senioradmin",
-    "headadmin",
-    "developer",
-    "management",
-    "gamemaster"
+-- Canonical ESX groups, ordered from lowest to highest staff rank.
+-- The numeric order corresponds to the requested rank list: verify1 = 1,
+-- verify2 = 2, ... founder = 22. Keep `user` as the non-staff baseline.
+local AdminRanks = {
+    "verify1", "verify2", "helper", "supporter", "admin", "headadmin",
+    "moderator", "administrator", "director", "coordinator", "gangmanager",
+    "factionmanager", "manager", "perm14", "perm15", "perm16", "perm17",
+    "perm18", "perm19", "servermanager", "generalmanager", "founder"
 }
 
--- Linear group hierarchy (lowest -> highest).
--- Used for server-side permission checks. A player can use any command whose
--- lowest required rank is at or below their own rank, so giving someone a rank
--- with /setgroup immediately unlocks that rank's commands (no license in
--- server.cfg needed).
-Config.GroupHierarchy = {
-    "user",
-    "helper",
-    "seniorhelper",
-    "headhelper",
-    "admin",
-    "senioradmin",
-    "headadmin",
-    "developer",
-    "management",
-    "gamemaster"
-}
+Config.AllowAa = AdminRanks
+Config.GroupHierarchy = { "user" }
+Config.AllowedSetGroups = { "user" }
+for _, group in ipairs(AdminRanks) do
+    Config.GroupHierarchy[#Config.GroupHierarchy + 1] = group
+    Config.AllowedSetGroups[#Config.AllowedSetGroups + 1] = group
+end
 
--- Groups that /setgroup is allowed to assign.
--- Whitelisting here blocks privilege escalation to unknown groups (superadmin, etc.).
-Config.AllowedSetGroups = {
-    "user",
-    "helper",
-    "seniorhelper",
-    "headhelper",
-    "admin",
-    "senioradmin",
-    "headadmin",
-    "developer",
-    "management",
-    "gamemaster"
-}
-
--- OPTIONAL extra layer of security for /setgroup.
--- If you fill this with FULL identifiers (e.g. "license:xxxx", "steam:xxxx",
--- "discord:xxxx"), only those players can run /setgroup, even if their ESX
--- group is the top rank ("gamemaster"). Leave it empty ({}) to rely on the
--- top rank only.
+-- OPTIONAL extra layer of security for /addadmin.
+-- Add full identifiers here to restrict use to specific owners. Empty means
+-- the founder rank is sufficient.
 Config.OwnerIdentifiers = {}
 
 Config_RPS = {
