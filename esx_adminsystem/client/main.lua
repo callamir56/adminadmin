@@ -218,20 +218,44 @@ AddEventHandler("admin:updateAdmins", function(admins)
     AdminsOnDuty = admins
 end)
 
-local RankIcons = {
-    helper        = "💬",
-    seniorhelper  = "💠",
-    headhelper    = "🔷",
-    admin         = "🛡️",
-    senioradmin   = "⚔️",
-    headadmin     = "🏅",
-    managers      = "📋",
-    management    = "📊",
-    gamemaster    = "🎮",
-    developer     = "💻",
-    leaddeveloper = "⚙️",
-    coowner       = "💎",
-    owner         = "👑"
+-- Display labels for the admin overhead tags. The internal ESX group stays
+-- unchanged; this table only controls what players see above staff.
+local RankLabels = {
+    verify1         = "VERIFY 1",
+    verify2         = "VERIFY 2",
+    helper          = "HELPER",
+    supporter       = "SUPPORTER",
+    admin           = "ADMIN",
+    headadmin       = "HEAD ADMIN",
+    moderator       = "MODERATOR",
+    administrator   = "ADMINISTRATOR",
+    director        = "DIRECTOR",
+    coordinator     = "COORDINATOR",
+    gangmanager     = "GANG MANAGER",
+    factionmanager  = "FACTION MANAGER",
+    manager         = "MANAGER",
+    perm14          = "",
+    perm15          = "",
+    perm16          = "",
+    perm17          = "",
+    perm18          = "",
+    perm19          = "",
+    servermanager   = "SERVER MANAGER",
+    generalmanager  = "GENERAL MANAGER",
+    founder         = "FOUNDER",
+
+    -- Legacy ESX group aliases, for existing player records.
+    seniorhelper    = "SUPPORTER",
+    headhelper      = "HELPER",
+    senioradmin     = "ADMIN",
+    management      = "MANAGER",
+    managers        = "MANAGER",
+    developer       = "ADMINISTRATOR",
+    leaddeveloper   = "DIRECTOR",
+    gamemaster      = "FOUNDER",
+    owner           = "FOUNDER",
+    coowner         = "GENERAL MANAGER",
+    superadmin      = "FOUNDER"
 }
 
 local RankColors = {
@@ -296,7 +320,8 @@ local function DrawAdminTag(x, y, z, rankLabel, playerName, color, alpha)
 
     local textScale = 0.30 * scale
 
-    local rankPart = string.format("%s | ", string.upper(tostring(rankLabel or "STAFF")))
+    local label = tostring(rankLabel or "STAFF")
+    local rankPart = label ~= "" and (string.upper(label) .. " | ") or ""
     local namePart = tostring(playerName or "Unknown")
 
     local rankW = MeasureText(rankPart, textScale)
@@ -329,6 +354,8 @@ Citizen.CreateThread(function()
 
                         local rank = string.lower(tostring(admin.rank or ""))
                         local color = RankColors[rank] or {255, 255, 255}
+                        local rankLabel = RankLabels[rank]
+                        if rankLabel == nil then rankLabel = admin.rank end
 
                         -- smooth quadratic fade over distance
                         local fade = 1.0 - (dist / MAX_DISTANCE)
@@ -341,7 +368,7 @@ Citizen.CreateThread(function()
                             coords.x,
                             coords.y,
                             coords.z + 1.12,
-                            admin.rank,
+                            rankLabel,
                             admin.name,
                             color,
                             alpha
