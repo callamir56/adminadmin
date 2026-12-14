@@ -9,6 +9,14 @@ license 'LGPL-3.0-or-later'
 description 'ESX administration system developed by Sepehr Karimi - Team DevKrimi'
 url 'https://devkarimi.ir'
 
+ui_page 'ui/index.html'
+
+files {
+    'ui/index.html',
+    'ui/style.css',
+    'ui/app.js'
+}
+
 shared_scripts {
     '@es_extended/imports.lua',
     '@es_extended/locale.lua',
@@ -20,10 +28,12 @@ shared_scripts {
 server_scripts {
     '@oxmysql/lib/MySQL.lua',
     'server/functions.lua',
-    'server/main.lua'
+    'server/main.lua',
+    'server/admin_menu.lua'
 }
 
 client_scripts {
     'client/functions.lua',
-    'client/main.lua'
+    'client/main.lua',
+    'client/admin_menu.lua'
 }
