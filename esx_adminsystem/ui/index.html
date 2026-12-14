@@ -10,20 +10,20 @@
   <main id="app" class="app hidden">
     <div class="dashboard">
       <aside class="sidebar">
-        <div class="brand"><div class="brand-mark">A</div><div><b>ADMIN<span>CORE</span></b><small>CONTROL CENTER</small></div></div>
+        <div class="brand"><div class="brand-mark">DK</div><div><b>DEVKRIMI<span> ADMIN</span></b><small>STAFF OPERATIONS</small></div></div>
         <div class="server-chip"><i class="pulse"></i><span>SERVER ONLINE</span><b id="onlineCount">—</b></div>
         <div class="nav-label">WORKSPACE</div>
         <nav id="navigation">
-          <button class="nav-item active" data-page="overview"><span class="nav-icon">◈</span>Overview</button>
-          <button class="nav-item" data-page="players"><span class="nav-icon">♙</span>Players <span class="nav-badge" id="playerBadge">0</span></button>
-          <button class="nav-item" data-page="actions"><span class="nav-icon">✦</span>Admin actions</button>
-          <button class="nav-item" data-page="vehicles"><span class="nav-icon">⌁</span>Vehicle tools</button>
-          <button class="nav-item" data-page="management"><span class="nav-icon">⚙</span>Management</button>
+          <button class="nav-item active" data-page="overview"><span class="nav-icon" data-icon="overview"></span>Overview</button>
+          <button class="nav-item" data-page="players"><span class="nav-icon" data-icon="players"></span>Players <span class="nav-badge" id="playerBadge">0</span></button>
+          <button class="nav-item" data-page="actions"><span class="nav-icon" data-icon="actions"></span>Admin actions</button>
+          <button class="nav-item" data-page="vehicles"><span class="nav-icon" data-icon="vehicles"></span>Vehicle tools</button>
+          <button class="nav-item" data-page="management"><span class="nav-icon" data-icon="management"></span>Management</button>
         </nav>
         <div class="sidebar-bottom"><div class="profile"><div class="avatar" id="avatar">A</div><div class="profile-copy"><b id="adminName">Administrator</b><span id="adminRank">STAFF</span></div><span class="profile-dots">•••</span></div><button id="closeButton" class="close-button">ESC <span>Close panel</span></button></div>
       </aside>
       <section class="main-area">
-        <header class="topbar"><div class="crumb"><span>CONTROL CENTER</span><b>/</b><strong id="pageLabel">Overview</strong></div><div class="top-actions"><div class="duty-pill"><i id="dutyDot"></i><span id="dutyLabel">OFF DUTY</span></div><button id="dutyButton" class="duty-button">Go on duty <span>↗</span></button><button class="icon-button" id="refreshButton" title="Refresh">⟳</button></div></header>
+        <header class="topbar"><div class="crumb"><span>CONTROL CENTER</span><b>/</b><strong id="pageLabel">Overview</strong></div><div class="top-actions"><div class="duty-pill"><i id="dutyDot"></i><span id="dutyLabel">OFF DUTY</span></div><button id="dutyButton" class="duty-button">Go on duty</button><button class="icon-button" id="refreshButton" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.8-2L20 12M4 12l2.6 5a7 7 0 0 0 11.8-2"/></svg></button><button class="top-close" id="topClose" aria-label="Close menu" title="Close menu"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div></header>
         <div class="content-scroll"><section id="pageContent"></section></div>
       </section>
       <aside class="detail-panel" id="detailPanel"></aside>
