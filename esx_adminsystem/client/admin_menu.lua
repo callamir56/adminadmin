@@ -55,11 +55,6 @@ end)
 
 RegisterNetEvent('esx_adminsystem:menu:toast', function(message)
     SendNUIMessage({ type = 'toast', message = tostring(message or '') })
-    if tostring(message or ''):find('duty', 1, true) then
-        fetchMenuData(function(response)
-            if response and response.ok then SendNUIMessage({ type = 'data', data = response.data }) end
-        end)
-    end
 end)
 
 local function getVehicle()
@@ -105,7 +100,7 @@ RegisterNetEvent('esx_adminsystem:menu:clientAction', function(action, data)
     elseif action == 'noclip' then
         TriggerEvent('esx:noclip')
     elseif action == 'vanish' then
-        TriggerEvent('aduty:vanish')
+        TriggerEvent('admin:vanish')
     elseif action == 'godmode' then
         adminMenuGodmode = not adminMenuGodmode
         SetEntityInvincible(ped, adminMenuGodmode)

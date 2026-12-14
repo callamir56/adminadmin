@@ -33,7 +33,6 @@ server_scripts {
 }
 
 client_scripts {
-    'client/functions.lua',
     'client/main.lua',
     'client/admin_menu.lua'
 }

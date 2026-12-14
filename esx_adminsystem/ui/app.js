@@ -1,7 +1,7 @@
 const app=document.getElementById('app');
 const content=document.getElementById('pageContent');
 const toast=document.getElementById('toast');
-const state={page:'overview',data:{players:[],online:0,rank:'',name:'',duty:false},selected:null,filter:''};
+const state={page:'overview',data:{players:[],online:0,rank:'',name:''},selected:null,filter:''};
 const iconPaths={
  overview:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
  players:'<path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/><circle cx="10" cy="7" r="3.5"/><path d="M17 11a3.5 3.5 0 0 0 0-7M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.35"/>',
@@ -14,7 +14,7 @@ const iconPaths={
  freeze:'<path d="M12 2v20m-7-16 14 12M19 6 5 18m2-14 10 16"/>',kick:'<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/>',clearInventory:'<path d="M4 7h16M10 11v6m4-6v6M5 7l1 13h12l1-13M9 7V4h6v3"/>',
  noclip:'<path d="M4 8V4h4M20 8V4h-4M4 16v4h4m12-4v4h-4M8 12h8m-4-4v8"/>',vanish:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',godmode:'<path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/>',
  repair:'<path d="M14 7a5 5 0 0 0-6.7 6.7L3 18l3 3 4.3-4.3A5 5 0 0 0 17 10l-3 3-3-3 3-3Z"/>',fuel:'<path d="M12 22s7-7 7-13a7 7 0 0 0-14 0c0 6 7 13 7 13Z"/><path d="M9 9a3 3 0 0 1 3-3"/>',flipVehicle:'<path d="M4 13h16l-2-6H7l-3 6Zm1 0v5h14v-5M7 18v2m10-2v2M7 15h.01M17 15h.01"/>',spawnVehicle:'<path d="m5 11 1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11"/><path d="M3 11h18v7H3zM6 18v2m12-2v2"/>',deleteVehicle:'<path d="M4 7h16M10 11v6m4-6v6M5 7l1 13h12l1-13M9 7V4h6v3"/>',
- duty:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',clearAll:'<path d="M4 20h16M7 16l9-9 3 3-9 9H7v-3Zm8-8 3 3"/>',refreshJobs:'<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.8-2L20 12M4 12l2.6 5a7 7 0 0 0 11.8-2"/>',changeGroup:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-1.5A3.5 3.5 0 0 1 6.5 15h5a3.5 3.5 0 0 1 3.5 3.5V20m3-10 2 2 3-4"/>'
+ clearAll:'<path d="M4 20h16M7 16l9-9 3 3-9 9H7v-3Zm8-8 3 3"/>',refreshJobs:'<path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9a7 7 0 0 1 11.8-2L20 12M4 12l2.6 5a7 7 0 0 0 11.8-2"/>',changeGroup:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-1.5A3.5 3.5 0 0 1 6.5 15h5a3.5 3.5 0 0 1 3.5 3.5V20m3-10 2 2 3-4"/>'
 };
 function iconSvg(name){return `<svg viewBox="0 0 24 24" aria-hidden="true">${iconPaths[name]||iconPaths.actions}</svg>`;}
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=iconSvg(el.dataset.icon));
@@ -23,7 +23,7 @@ function nui(name,data={}){return fetch(`https://${GetParentResourceName()}/${na
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function notify(msg){toast.textContent=msg||'Action complete';toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),2200);}
 function targetId(){return state.selected?.id;}
-function action(name,payload={}){if(!state.data.duty&&name!=='duty'){notify('Use /aa in chat to enable admin tools.');return;}nui('action',{action:name,target:targetId(),...payload}).then(r=>{if(r?.ok===false)notify(r.message||'Action failed');else notify(r?.message||'Action sent');});}
+function action(name,payload={}){nui('action',{action:name,target:targetId(),...payload}).then(r=>{if(r?.ok===false)notify(r.message||'Action failed');else notify(r?.message||'Action sent');});}
 function players(filter=''){const f=filter.toLowerCase();return (state.data.players||[]).filter(p=>`${p.name} ${p.id} ${p.group}`.toLowerCase().includes(f));}
 function actionCard(title,sub,key,target=false){return `<button class="action-card" data-action="${key}" ${target&&!state.selected?'disabled':''}><span class="action-icon">${iconSvg(key)}</span><b>${title}</b><small>${sub}</small></button>`;}
 function playerRow(p){const initials=(p.name||'?').split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();return `<div class="player-card"><div class="player-avatar">${esc(initials)}</div><div class="player-info"><b>${esc(p.name)}</b><span>${esc((p.group||'user').toUpperCase())}</span></div><span class="player-id">ID ${p.id}</span><div class="player-actions"><button class="small-button" data-select="${p.id}">Select</button><button class="small-button" data-action="goto" data-target="${p.id}" title="Go to">${iconSvg('goto')}</button></div></div>`;}

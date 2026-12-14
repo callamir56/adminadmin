@@ -8,27 +8,8 @@ CreateThread(function()
     end)
 end)
 
-RegisterNetEvent("OnDutyHandler")
-AddEventHandler("OnDutyHandler", function()
-    ESX.SetPlayerData('aduty', true)
-    Wait(math.random(1, 500))
-    ShowPlayerNames()
-end)
-
-RegisterNetEvent("OffDutyHandler")
-AddEventHandler("OffDutyHandler", function()
-    ESX.SetPlayerData('aduty', false)
-    Wait(math.random(1, 500))
-    playerDistances = {}
-end)
-
-RegisterNetEvent("updatetag")
-AddEventHandler("updatetag", function(data)
-    admintag = data
-end)
-
-RegisterNetEvent("aduty:vanish")
-AddEventHandler("aduty:vanish", function()
+RegisterNetEvent("admin:vanish")
+AddEventHandler("admin:vanish", function()
     local ped = PlayerPedId()
     local vanish = IsEntityVisible(ped)
     if vanish then
@@ -40,8 +21,8 @@ AddEventHandler("aduty:vanish", function()
     end
 end)
 
-RegisterNetEvent("aduty:refuel")
-AddEventHandler("aduty:refuel", function()
+RegisterNetEvent("admin:refuel")
+AddEventHandler("admin:refuel", function()
     local ped = PlayerPedId()
     if IsPedInAnyVehicle(ped, false) then
         local vehicle = GetVehiclePedIsIn(ped, false)
@@ -51,8 +32,8 @@ AddEventHandler("aduty:refuel", function()
     end
 end)
 
-RegisterNetEvent("aduty:armorHandler")
-AddEventHandler("aduty:armorHandler",function(armor)
+RegisterNetEvent("admin:armorHandler")
+AddEventHandler("admin:armorHandler",function(armor)
     local ped = PlayerPedId()
     SetPedArmour(ped, armor)
 end)
@@ -149,30 +130,14 @@ AddEventHandler('drp-fines:Anim', function()
     TaskPlayAnim(PlayerPedId(), "mp_common", "givetake1_a", 8.0, -8, -1, 12, 1, 0, 0, 0)
 end)
 
-RegisterNetEvent("admin:setGodmode")
-AddEventHandler("admin:setGodmode", function(state)
-    adminGodmode = state
+local AdminsOnline = {}
 
-    local ped = PlayerPedId()
 
-    if state then
-        SetEntityInvincible(ped, true)
-        SetPlayerInvincible(PlayerId(), true)
-        SetEntityCanBeDamaged(ped, false)
-        SetEntityHealth(ped, 200)
-    else
-        SetEntityInvincible(ped, false)
-        SetPlayerInvincible(PlayerId(), false)
-        SetEntityCanBeDamaged(ped, true)
-    end
-end)
-
-local AdminsOnDuty = {}
 local adminGodmode = false
 
 RegisterNetEvent("admin:updateAdmins")
 AddEventHandler("admin:updateAdmins", function(admins)
-    AdminsOnDuty = admins
+    AdminsOnline = admins
 end)
 
 local RankLabels = {
@@ -319,7 +284,7 @@ Citizen.CreateThread(function()
         local myPed = PlayerPedId()
         local myCoords = GetEntityCoords(myPed)
 
-        for _, admin in pairs(AdminsOnDuty) do
+        for _, admin in pairs(AdminsOnline) do
             local player = GetPlayerFromServerId(admin.id)
             if player ~= -1 then
                 local ped = GetPlayerPed(player)

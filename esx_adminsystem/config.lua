@@ -14,7 +14,6 @@ Config.CommandLogs = {
 
 Config.AdminLogConsole = true
 Config.AdminLogDB = true
-Config.RequireAdminDuty = true
 
 Config.TagVisibleDistance = 30.0
 
@@ -25,7 +24,7 @@ local AdminRanks = {
     "perm18", "perm19", "servermanager", "generalmanager", "founder"
 }
 
-Config.AllowAa = AdminRanks
+Config.AdminGroups = AdminRanks
 Config.GroupHierarchy = { "user" }
 Config.AllowedSetGroups = { "user" }
 for _, group in ipairs(AdminRanks) do

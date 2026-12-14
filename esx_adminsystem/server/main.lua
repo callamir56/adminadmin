@@ -2,13 +2,7 @@ ESX = exports['es_extended']:getSharedObject()
 local currentResourceName = GetCurrentResourceName()
 local pending = {}
 
-AdminsOnDuty = AdminsOnDuty or {}
-
-exports('IsAdminOnDuty', function(src)
-    src = tonumber(src)
-    if not src or src <= 0 then return false end
-    return AdminsOnDuty[src] ~= nil
-end)
+AdminsOnline = AdminsOnline or {}
 
 CreateThread(function()
     Wait(1000)
@@ -74,7 +68,7 @@ do
     local order = Config.GroupHierarchy or {}
     if #order == 0 then
         order = { "user" }
-        for _, g in ipairs(Config.AllowAa or {}) do
+        for _, g in ipairs(Config.AdminGroups or {}) do
             order[#order + 1] = tostring(g)
         end
     end
@@ -176,53 +170,6 @@ local function syncPrincipal(src, oldGroup, newGroup)
             ExecuteCommand(string.format("add_principal identifier.%s group.%s", id, new))
         end
     end
-end
-
-local function isPlayerOnDuty(xPlayer)
-    if not xPlayer then return false end
-
-    local dutyState
-    if xPlayer.get then
-        dutyState = xPlayer.get("aduty")
-    elseif xPlayer.getMeta then
-        dutyState = xPlayer:getMeta("aduty")
-    end
-    if dutyState == true or dutyState == 1 then return true end
-    if xPlayer.aduty == true or xPlayer.aduty == 1 then return true end
-
-    local src = xPlayer.source
-    if src then
-        local ok, onDuty = pcall(function()
-            return exports['vn-adminmenu']:IsOnDuty(src)
-        end)
-        if ok and onDuty == true then return true end
-    end
-    return false
-end
-
-local function enforceAdminDuty(commandName, source, xPlayer)
-    if not Config.RequireAdminDuty then
-        return true
-    end
-
-    local normalizedCommand = string.lower(tostring(commandName or ""))
-    if normalizedCommand == "aa" then
-        return true
-    end
-
-    if not xPlayer or not isAllowedPlayer(xPlayer) then
-        return true
-    end
-
-    if isPlayerOnDuty(xPlayer) then
-        return true
-    end
-
-    if source and tonumber(source) and tonumber(source) > 0 then
-        TriggerClientEvent('esx:showNotification', source, '~r~You must be on duty to use this admin command.')
-    end
-
-    return false
 end
 
 local function getDiscordIdentifiers(src)
@@ -590,28 +537,16 @@ RegisterCommand = function(commandName, handler, restricted)
     end
 
     local allowed = registeredGroups[commandName]
-    local needsDuty = allowed and (getMinAllowedRank(allowed) or 0) > (getGroupRank("user") or 0)
 
     local wrappedHandler = function(source, args, raw)
         local xPlayer = source and ESX.GetPlayerFromId(source)
         local isConsole = (source == 0 or source == "0")
 
-        if allowed then
-
-            if not isConsole and (not xPlayer or not hasGroupAccess(xPlayer, allowed)) then
-                if xPlayer then
-                    TriggerClientEvent('esx:showNotification', source, '~r~You do not have permission to use this command.')
-                end
-                return
+        if allowed and not isConsole and (not xPlayer or not hasGroupAccess(xPlayer, allowed)) then
+            if xPlayer then
+                TriggerClientEvent('esx:showNotification', source, '~r~You do not have permission to use this command.')
             end
-            if needsDuty and not enforceAdminDuty(commandName, source, xPlayer) then
-                return false
-            end
-        else
-
-            if not enforceAdminDuty(commandName, source, xPlayer) then
-                return false
-            end
+            return
         end
 
         if allowed == nil then
@@ -755,55 +690,18 @@ local function getPlayerFullName(xPlayer)
     return GetPlayerName(xPlayer.source) or "Unknown"
 end
 
-RegisterCommand("aa", function(source)
-    local xPlayer = ESX.GetPlayerFromId(source)
-    if not xPlayer then return end
-
-    local group = resolvePlayerGroup(xPlayer)
-
-    if not group then
-        TriggerClientEvent('esx:showNotification', source, 'Could not detect your group!')
-        return
+local function updateAdminTag(src, xPlayer)
+    if xPlayer and isAllowedPlayer(xPlayer) then
+        AdminsOnline[src] = { id = tonumber(src), name = getPlayerFullName(xPlayer), rank = resolvePlayerGroup(xPlayer) }
+    else
+        AdminsOnline[src] = nil
     end
-
-    if not isAllowedPlayer(xPlayer) then
-        TriggerClientEvent('esx:showNotification', source, 'You are not admin')
-        return
-    end
-
-    local isDuty = xPlayer.get("aduty")
-
-    if isDuty then
-        xPlayer.set("aduty", nil)
-        AdminsOnDuty[source] = nil
-
-        TriggerClientEvent('showun:sett', source, false)
-        TriggerClientEvent("admin:updateAdmins", -1, AdminsOnDuty)
-        TriggerClientEvent("admin:setGodmode", source, false)
-        TriggerEvent('mc-admin/server/set-duty-state', source, false)
-        TriggerClientEvent('mc-admin/client/set-duty-state', source, false)
-        TriggerClientEvent('esx:showNotification', source, 'You are OFF duty')
-        return
-    end
-
-    xPlayer.set("aduty", true)
-    AdminsOnDuty[source] = {
-        id = source,
-        name = getPlayerFullName(xPlayer),
-        rank = group
-    }
-
-    TriggerClientEvent('showun:sett', source, true)
-    TriggerClientEvent("admin:updateAdmins", -1, AdminsOnDuty)
-    TriggerClientEvent("admin:setGodmode", source, true)
-    TriggerEvent('mc-admin/server/set-duty-state', source, true)
-    TriggerClientEvent('mc-admin/client/set-duty-state', source, true)
-    TriggerClientEvent('esx:showNotification', source, 'You are ON duty')
-end, false)
+    TriggerClientEvent("admin:updateAdmins", -1, AdminsOnline)
+end
 
 AddEventHandler('playerDropped', function()
-    AdminsOnDuty[source] = nil
-    TriggerClientEvent("admin:updateAdmins", -1, AdminsOnDuty)
+    AdminsOnline[source] = nil
+    TriggerClientEvent("admin:updateAdmins", -1, AdminsOnline)
 end)
 
 AddEventHandler('esx:playerLoaded', function(a, b)
@@ -815,7 +713,7 @@ AddEventHandler('esx:playerLoaded', function(a, b)
         syncPrincipal(src, nil, grp)
     end
 
-    TriggerClientEvent("admin:updateAdmins", src, AdminsOnDuty)
+    updateAdminTag(src, xPlayer)
 end)
 
 CreateThread(function()
@@ -824,6 +722,7 @@ CreateThread(function()
         local xPlayer = ESX.GetPlayerFromId(src)
         if xPlayer then
             syncPrincipal(src, nil, resolvePlayerGroup(xPlayer))
+            updateAdminTag(src, xPlayer)
         end
     end
 end)
@@ -870,28 +769,6 @@ function ShufflePlate(plate)
     return table.concat(shuffledPlate)
 end
 
-RegisterNetEvent("admin:setDuty", function(state)
-    local src = source
-    local xPlayer = ESX.GetPlayerFromId(src)
-    if not xPlayer or not isAllowedPlayer(xPlayer) then return end
-    if type(state) ~= "boolean" then return end
-
-    local group = resolvePlayerGroup(xPlayer)
-    if state then
-        AdminsOnDuty[src] = {
-            id = src,
-            rank = string.upper(group or "USER"),
-            name = getPlayerFullName(xPlayer)
-        }
-    else
-        AdminsOnDuty[src] = nil
-    end
-
-    TriggerEvent('mc-admin/server/set-duty-state', src, state)
-    TriggerClientEvent('mc-admin/client/set-duty-state', src, state)
-    TriggerClientEvent("admin:updateAdmins", -1, AdminsOnDuty)
-end)
-
 RegisterCommand("changeped", function(source, args)
     local xPlayer = ESX.GetPlayerFromId(source)
     if not xPlayer or not isAllowedPlayer(xPlayer) then return end
@@ -912,7 +789,7 @@ RegisterCommand("changeped", function(source, args)
 end, false)
 
 ESX.RegisterCommand('vanish', {'headadmin','developer','management','gamemaster'}, function(xPlayer, args, showError)
-	TriggerClientEvent("aduty:vanish", xPlayer.source)
+	TriggerClientEvent("admin:vanish", xPlayer.source)
 end, false, {
 	help = "vanish ",
 	validate = false,
@@ -926,7 +803,7 @@ ESX.RegisterCommand("setarmor", {'admin','senioradmin','headadmin','developer','
 	end
 	local targetPlayer = args.playerId
 	if targetPlayer and targetPlayer.source then
-		TriggerClientEvent('aduty:armorHandler', targetPlayer.source, armor)
+		TriggerClientEvent('admin:armorHandler', targetPlayer.source, armor)
 		notifyTargetPlayer(targetPlayer, ('~y~An admin set your armor to %s.'):format(armor))
 	end
 end, false, {
@@ -1524,6 +1401,7 @@ ESX.RegisterCommand('addadmin', {'founder'}, function(xPlayer, args)
 
     local oldGroup = resolvePlayerGroup(targetPlayer)
     targetPlayer.setGroup(group)
+    updateAdminTag(targetPlayer.source, targetPlayer)
 
     syncPrincipal(targetPlayer.source, oldGroup, group)
 
@@ -1598,10 +1476,6 @@ ESX.RegisterCommand(
     {'helper'},
     function(xPlayer, args)
 
-        if not isPlayerOnDuty(xPlayer) then
-            TriggerClientEvent('esx:showNotification', xPlayer.source, 'You are not a Duty ! (use /aa or /duty)')
-            return
-        end
 
         local xTarget = args.playerId
         local targetCoords = xTarget.getCoords()
@@ -1635,10 +1509,6 @@ ESX.RegisterCommand(
     {'helper'},
     function(xPlayer, args)
 
-        if not isPlayerOnDuty(xPlayer) then
-            TriggerClientEvent('esx:showNotification', xPlayer.source, 'You are not a Duty ! (use /aa or /duty)')
-            return
-        end
 
         local targetPlayer = args.playerId
         local targetCoords = targetPlayer.getCoords()
@@ -1753,10 +1623,6 @@ ESX.RegisterCommand("players", {'developer'}, function()
 end, true)
 
 ESX.RegisterCommand('kick', {'helper','seniorhelper','headhelper','admin','senioradmin','headadmin','developer','management','gamemaster'}, function(xPlayer, args, showEror)
-    if not isPlayerOnDuty(xPlayer) then
-        showEror('^3 Off Duty Hasti (/aa ya /duty bezan)')
-        return
-    end
 
     local targetId = tonumber(args[1])
     if not targetId then

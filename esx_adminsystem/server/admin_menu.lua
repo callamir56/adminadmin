@@ -29,12 +29,6 @@ local function getRank(xPlayer)
     return hierarchy[getPlayerGroup(xPlayer)] or hierarchy.user or 1
 end
 
-local function getDuty(xPlayer)
-    if not xPlayer then return false end
-    local state = xPlayer.get and xPlayer.get('aduty')
-    return state == true or state == 1 or (xPlayer.aduty == true or xPlayer.aduty == 1)
-end
-
 local function actionMinimum(action)
     local mins = {
         selfHeal = 'helper', selfArmor = 'helper', waypoint = 'helper', noclip = 'helper',
@@ -49,10 +43,7 @@ end
 
 local function authorized(src, xPlayer, action)
     if not xPlayer or getRank(xPlayer) <= (hierarchy.user or 1) then return false, 'Staff access required.' end
-    if action ~= 'duty' and Config.RequireAdminDuty and not getDuty(xPlayer) then
-        return false, 'Go on duty before using admin tools.'
-    end
-    if action ~= 'duty' and getRank(xPlayer) < actionMinimum(action) then
+    if getRank(xPlayer) < actionMinimum(action) then
         return false, 'Your rank cannot use this action.'
     end
     return true
@@ -77,7 +68,6 @@ local function collectData(src)
     return {
         name = getName(xPlayer),
         rank = getPlayerGroup(xPlayer),
-        duty = getDuty(xPlayer),
         players = players,
         online = #players,
         staffOnline = staffOnline
@@ -103,23 +93,6 @@ RegisterNetEvent('esx_adminsystem:menu:action', function(payload)
     local allowed, reason = authorized(src, xPlayer, action)
     if not allowed then
         TriggerClientEvent('esx_adminsystem:menu:toast', src, reason)
-        return
-    end
-
-    if action == 'duty' then
-        local enable = not getDuty(xPlayer)
-        if xPlayer.set then xPlayer.set('aduty', enable) end
-        if enable then
-            AdminsOnDuty[src] = { id = src, name = getName(xPlayer), rank = getPlayerGroup(xPlayer) }
-        else
-            AdminsOnDuty[src] = nil
-        end
-        TriggerClientEvent('showun:sett', src, enable)
-        TriggerClientEvent('admin:setGodmode', src, enable)
-        TriggerClientEvent('admin:updateAdmins', -1, AdminsOnDuty)
-        TriggerEvent('mc-admin/server/set-duty-state', src, enable)
-        TriggerClientEvent('mc-admin/client/set-duty-state', src, enable)
-        TriggerClientEvent('esx_adminsystem:menu:toast', src, enable and 'You are now on duty.' or 'You are now off duty.')
         return
     end
 
@@ -199,7 +172,7 @@ RegisterNetEvent('esx_adminsystem:menu:action', function(payload)
         TriggerClientEvent('esx_ambulancejob:revive', target.source)
         TriggerClientEvent('esx_adminsystem:menu:toast', src, 'Revive requested for ' .. getName(target) .. '.')
     elseif action == 'armor' then
-        TriggerClientEvent('aduty:armorHandler', target.source, 100)
+        TriggerClientEvent('admin:armorHandler', target.source, 100)
         TriggerClientEvent('esx_adminsystem:menu:toast', src, 'Armor set for ' .. getName(target) .. '.')
     elseif action == 'freeze' then
         local frozen = not (target.get and target.get('adminMenuFrozen'))
