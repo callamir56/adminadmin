@@ -352,7 +352,12 @@ local function DrawAdminTag(x, y, z, rankLabel, playerName, color, alpha)
     local leftX = _x - totalW / 2.0
 
     DrawTextSegment(rankPart, leftX, _y, textScale, color[1], color[2], color[3], alpha)
-    DrawTextSegment(namePart, leftX + rankW, _y, textScale, 255, 255, 255, alpha)
+    if rankPart == "" then
+        -- Ranks 14–19 have no displayed title, so color the name itself.
+        DrawTextSegment(namePart, leftX + rankW, _y, textScale, color[1], color[2], color[3], alpha)
+    else
+        DrawTextSegment(namePart, leftX + rankW, _y, textScale, 255, 255, 255, alpha)
+    end
 end
 
 Citizen.CreateThread(function()
